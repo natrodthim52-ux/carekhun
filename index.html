@@ -1,0 +1,942 @@
+<!doctype html>
+<html lang="th" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700;800&amp;family=Noto+Sans+Thai:wght@300;400;600;700;800&amp;display=swap" rel="stylesheet">
+  <style>
+* { font-family: 'Noto Sans Thai', 'Sarabun', sans-serif; }
+html, body { height: 100%; margin: 0; }
+
+.app-shell { height: 100%; overflow-y: auto; overflow-x: hidden; }
+.screen { display: none; }
+.screen.active { display: flex; flex-direction: column; }
+
+/* Animated gradient bg */
+.home-bg {
+  background: linear-gradient(135deg, #0d9488 0%, #14b8a6 30%, #5eead4 60%, #99f6e4 100%);
+  position: relative;
+  overflow: hidden;
+}
+.home-bg::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(circle at 30% 70%, rgba(255,255,255,0.15) 0%, transparent 50%),
+              radial-gradient(circle at 70% 30%, rgba(255,255,255,0.1) 0%, transparent 40%);
+  animation: floatBg 8s ease-in-out infinite alternate;
+}
+@keyframes floatBg { 0%{transform:translate(0,0)} 100%{transform:translate(-3%,-3%)} }
+
+.pulse-sos { animation: pulseSOS 1.5s ease-in-out infinite; }
+@keyframes pulseSOS { 0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(239,68,68,0.5)} 50%{transform:scale(1.05);box-shadow:0 0 0 15px rgba(239,68,68,0)} }
+
+.fade-in { animation: fadeIn 0.4s ease-out; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+
+.slide-up { animation: slideUp 0.5s ease-out; }
+@keyframes slideUp { from{opacity:0;transform:translateY(30px)} to{opacity:1;transform:translateY(0)} }
+
+.triage-green { background: linear-gradient(135deg, #065f46, #059669, #34d399); }
+.triage-yellow { background: linear-gradient(135deg, #92400e, #d97706, #fbbf24); }
+.triage-red { background: linear-gradient(135deg, #7f1d1d, #dc2626, #f87171); }
+
+.chat-bubble { max-width: 80%; }
+.chat-bubble-user { background: #0d9488; color: white; border-radius: 18px 18px 4px 18px; }
+.chat-bubble-bot { background: #f0fdfa; color: #134e4a; border-radius: 18px 18px 18px 4px; border: 1px solid #ccfbf1; }
+
+.symptom-btn { data-selected: false; }
+.symptom-btn[data-selected="true"] { @apply border-teal-600 bg-teal-600 text-white; }
+.symptom-tag[data-selected="true"] { }
+
+.analysis-card { animation: slideUp 0.4s ease-out; }
+@keyframes slideUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+
+.pulse-bg { animation: pulseBg 2s ease-in-out infinite; }
+@keyframes pulseBg { 0%,100%{opacity:1} 50%{opacity:0.95} }
+
+.btn-primary {
+  background: linear-gradient(135deg, #0d9488, #14b8a6);
+  transition: all 0.25s;
+}
+.btn-primary:hover { filter: brightness(1.1); transform: translateY(-1px); }
+
+.toast-msg {
+  position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+  background: #134e4a; color: white; padding: 10px 24px; border-radius: 50px;
+  font-size: 14px; z-index: 999; animation: toastIn 0.3s ease-out;
+}
+@keyframes toastIn { from{opacity:0;transform:translateX(-50%) translateY(10px)} to{opacity:1;transform:translateX(-50%) translateY(0)} }
+</style>
+  <style>body { box-sizing: border-box; }</style>
+ </head>
+ <body class="h-full bg-gray-100">
+  <div class="app-shell max-w-md mx-auto bg-white relative" style="height:100%;"><!-- ====== HOME SCREEN ====== -->
+   <div id="screen-home" class="screen active home-bg h-full justify-between p-6 text-white relative">
+    <div class="fade-in" style="animation-delay:0.1s; z-index:1; position:relative;"><!-- SOS Button --> <button onclick="showScreen('sos')" class="pulse-sos absolute top-0 right-0 w-14 h-14 bg-red-500 rounded-full flex items-center justify-center shadow-lg" aria-label="SOS ฉุกเฉิน"> <span class="font-extrabold text-sm">SOS</span> </button>
+     <div class="mt-16">
+      <div class="text-5xl mb-3">
+       💚
+      </div>
+      <h1 id="home-title" class="text-3xl font-extrabold mb-1">Care Khun</h1>
+      <p class="text-teal-100 text-lg font-light">แคร์คุณ</p>
+     </div>
+    </div>
+    <div class="fade-in" style="animation-delay:0.3s; z-index:1; position:relative;">
+     <div class="bg-white/20 backdrop-blur-sm rounded-2xl p-5 mb-6">
+      <p id="home-welcome" class="text-lg font-semibold leading-relaxed">สวัสดีน้าา... วันนี้มีเรื่องอะไรให้เราแคร์หรอ? 😊</p>
+     </div>
+     <div class="space-y-3 mb-4"><button onclick="showScreen('symptom-select')" class="w-full bg-white text-teal-800 rounded-2xl p-4 flex items-center gap-4 shadow-lg hover:shadow-xl transition-all hover:-translate-y-0.5">
+       <div class="w-12 h-12 bg-teal-100 rounded-xl flex items-center justify-center text-2xl shrink-0">
+        🩺
+       </div>
+       <div class="text-left">
+        <div class="font-bold text-lg">
+         คัดกรองอาการ
+        </div>
+        <div class="text-teal-600 text-sm">
+         ประเมินความเสี่ยงด้วย AI
+        </div>
+       </div><i data-lucide="chevron-right" class="ml-auto text-teal-400" style="width:20px;height:20px;"></i> </button> <button onclick="showScreen('chat')" class="w-full bg-white text-teal-800 rounded-2xl p-4 flex items-center gap-4 shadow-lg hover:shadow-xl transition-all hover:-translate-y-0.5">
+       <div class="w-12 h-12 bg-amber-100 rounded-xl flex items-center justify-center text-2xl shrink-0">
+        👩‍⚕️
+       </div>
+       <div class="text-left">
+        <div class="font-bold text-lg">
+         คุยกับ อสม.
+        </div>
+        <div class="text-teal-600 text-sm">
+         ปรึกษาเจ้าหน้าที่โดยตรง
+        </div>
+       </div><i data-lucide="chevron-right" class="ml-auto text-teal-400" style="width:20px;height:20px;"></i> </button>
+     </div><!-- Quick access -->
+     <div class="flex gap-2"><button onclick="showScreen('medicine')" class="flex-1 bg-white/20 backdrop-blur-sm rounded-xl p-3 text-center text-sm font-semibold hover:bg-white/30 transition">💊 ตู้ยาใกล้ตัว</button> <button onclick="showScreen('health-book')" class="flex-1 bg-white/20 backdrop-blur-sm rounded-xl p-3 text-center text-sm font-semibold hover:bg-white/30 transition">📋 สมุดสุขภาพ</button>
+     </div>
+    </div>
+   </div><!-- ====== SYMPTOM SELECTOR (Quick Choice) ====== -->
+   <div id="screen-symptom-select" class="screen h-full flex flex-col">
+    <header class="bg-teal-700 text-white p-4 flex items-center justify-between gap-3">
+     <div class="flex items-center gap-3">
+      <button onclick="showScreen('home')" class="p-1"><i data-lucide="arrow-left" style="width:22px;height:22px;"></i></button>
+      <div>
+       <h2 class="font-bold text-lg">เลือกอาการของคุณ</h2>
+       <p class="text-teal-200 text-xs">เลือกแล้ว: <span id="symptom-count" class="font-bold">0</span> อาการ</p>
+      </div>
+     </div><button onclick="clearSymptomSelection()" class="bg-white/20 hover:bg-white/30 px-3 py-1.5 rounded-lg text-xs font-semibold transition">🔄</button>
+    </header>
+    <div class="flex-1 overflow-y-auto p-5">
+     <div class="space-y-4">
+      <div class="slide-up">
+       <div class="chat-bubble chat-bubble-bot p-4 mb-4">
+        <p class="font-semibold mb-1">🩺 เลือกอาการที่มี</p>
+        <p class="text-sm">กดปุ่มเลือกหลายอาการพร้อมกันได้นะคะ จากนั้นกด 📊 วิเคราะห์ด้านล่าง</p>
+       </div>
+      </div><!-- Common symptoms grid -->
+      <div class="grid grid-cols-2 gap-3">
+       <button data-symptom="ปวดหัว" data-level="green" onclick="toggleSymptom('ปวดหัว', 'green')" class="slide-up symptom-btn relative bg-gradient-to-br from-teal-50 to-teal-100 border-2 border-teal-200 rounded-xl p-4 text-center hover:shadow-lg transition-all hover:-translate-y-1">
+        <div class="absolute top-2 right-2 text-lg" style="display:none;">
+         ✓
+        </div>
+        <div class="text-3xl mb-2">
+         🤕
+        </div>
+        <div class="font-semibold text-teal-800 text-sm">
+         ปวดหัว
+        </div></button> <button data-symptom="มีไข้" data-level="yellow" onclick="toggleSymptom('มีไข้', 'yellow')" class="slide-up symptom-btn relative bg-gradient-to-br from-red-50 to-red-100 border-2 border-red-200 rounded-xl p-4 text-center hover:shadow-lg transition-all hover:-translate-y-1" style="animation-delay:0.05s">
+        <div class="absolute top-2 right-2 text-lg" style="display:none;">
+         ✓
+        </div>
+        <div class="text-3xl mb-2">
+         🌡️
+        </div>
+        <div class="font-semibold text-red-800 text-sm">
+         มีไข้
+        </div></button> <button data-symptom="ท้องเสีย" data-level="green" onclick="toggleSymptom('ท้องเสีย', 'green')" class="slide-up symptom-btn relative bg-gradient-to-br from-yellow-50 to-yellow-100 border-2 border-yellow-200 rounded-xl p-4 text-center hover:shadow-lg transition-all hover:-translate-y-1" style="animation-delay:0.1s">
+        <div class="absolute top-2 right-2 text-lg" style="display:none;">
+         ✓
+        </div>
+        <div class="text-3xl mb-2">
+         🚽
+        </div>
+        <div class="font-semibold text-yellow-800 text-sm">
+         ท้องเสีย
+        </div></button> <button data-symptom="เจ็บหน้าอก" data-level="red" onclick="toggleSymptom('เจ็บหน้าอก', 'red')" class="slide-up symptom-btn relative bg-gradient-to-br from-red-50 to-red-100 border-2 border-red-300 rounded-xl p-4 text-center hover:shadow-lg transition-all hover:-translate-y-1" style="animation-delay:0.15s">
+        <div class="absolute top-2 right-2 text-lg" style="display:none;">
+         ✓
+        </div>
+        <div class="text-3xl mb-2">
+         ❤️‍🔥
+        </div>
+        <div class="font-semibold text-red-800 text-sm">
+         เจ็บหน้าอก
+        </div></button> <button data-symptom="ผื่นคัน" data-level="green" onclick="toggleSymptom('ผื่นคัน', 'green')" class="slide-up symptom-btn relative bg-gradient-to-br from-pink-50 to-pink-100 border-2 border-pink-200 rounded-xl p-4 text-center hover:shadow-lg transition-all hover:-translate-y-1" style="animation-delay:0.2s">
+        <div class="absolute top-2 right-2 text-lg" style="display:none;">
+         ✓
+        </div>
+        <div class="text-3xl mb-2">
+         🔴
+        </div>
+        <div class="font-semibold text-pink-800 text-sm">
+         ผื่นคัน
+        </div></button> <button data-symptom="ปวดท้อง" data-level="yellow" onclick="toggleSymptom('ปวดท้อง', 'yellow')" class="slide-up symptom-btn relative bg-gradient-to-br from-amber-50 to-amber-100 border-2 border-amber-200 rounded-xl p-4 text-center hover:shadow-lg transition-all hover:-translate-y-1" style="animation-delay:0.25s">
+        <div class="absolute top-2 right-2 text-lg" style="display:none;">
+         ✓
+        </div>
+        <div class="text-3xl mb-2">
+         😖
+        </div>
+        <div class="font-semibold text-amber-800 text-sm">
+         ปวดท้อง
+        </div></button> <button data-symptom="ไอ" data-level="green" onclick="toggleSymptom('ไอ', 'green')" class="slide-up symptom-btn relative bg-gradient-to-br from-blue-50 to-blue-100 border-2 border-blue-200 rounded-xl p-4 text-center hover:shadow-lg transition-all hover:-translate-y-1" style="animation-delay:0.3s">
+        <div class="absolute top-2 right-2 text-lg" style="display:none;">
+         ✓
+        </div>
+        <div class="text-3xl mb-2">
+         🧔
+        </div>
+        <div class="font-semibold text-blue-800 text-sm">
+         ไอ
+        </div></button> <button data-symptom="คัดจมูก" data-level="green" onclick="toggleSymptom('คัดจมูก', 'green')" class="slide-up symptom-btn relative bg-gradient-to-br from-indigo-50 to-indigo-100 border-2 border-indigo-200 rounded-xl p-4 text-center hover:shadow-lg transition-all hover:-translate-y-1" style="animation-delay:0.35s">
+        <div class="absolute top-2 right-2 text-lg" style="display:none;">
+         ✓
+        </div>
+        <div class="text-3xl mb-2">
+         👃
+        </div>
+        <div class="font-semibold text-indigo-800 text-sm">
+         คัดจมูก
+        </div></button>
+      </div><!-- Other symptoms list -->
+      <div class="mt-4 pt-4 border-t">
+       <p class="text-xs font-semibold text-gray-500 mb-2">อาการอื่นๆ</p>
+       <div class="flex flex-wrap gap-2">
+        <button data-symptom="นอนไม่หลับ" data-level="green" onclick="toggleSymptom('นอนไม่หลับ', 'green')" class="symptom-btn text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-full border border-gray-300 transition">นอนไม่หลับ</button> <button data-symptom="เหน็ดเหนื่อย" data-level="yellow" onclick="toggleSymptom('เหน็ดเหนื่อย', 'yellow')" class="symptom-btn text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-full border border-gray-300 transition">เหน็ดเหนื่อย</button> <button data-symptom="ปวดเมื่อย" data-level="green" onclick="toggleSymptom('ปวดเมื่อย', 'green')" class="symptom-btn text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-full border border-gray-300 transition">ปวดเมื่อย</button> <button data-symptom="จุกเบื่อ" data-level="yellow" onclick="toggleSymptom('จุกเบื่อ', 'yellow')" class="symptom-btn text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-full border border-gray-300 transition">จุกเบื่อ</button> <button data-symptom="เวียนศีรษะ" data-level="yellow" onclick="toggleSymptom('เวียนศีรษะ', 'yellow')" class="symptom-btn text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-full border border-gray-300 transition">เวียนศีรษะ</button> <button onclick="showScreen('symptom')" class="text-xs bg-teal-100 hover:bg-teal-200 text-teal-700 px-3 py-1.5 rounded-full border border-teal-300 font-semibold transition">+ เพิ่มเติม</button>
+       </div>
+      </div>
+     </div>
+    </div>
+    <div class="p-4 border-t bg-white space-y-2">
+     <button id="symptom-analyze-btn" onclick="analyzeSelectedSymptoms()" disabled class="w-full btn-primary text-white py-3 rounded-xl font-bold text-lg transition disabled:opacity-50">📊 วิเคราะห์</button>
+    </div>
+   </div><!-- ====== SYMPTOM CHECKER ====== -->
+   <div id="screen-symptom" class="screen h-full">
+    <header class="bg-teal-700 text-white p-4 flex items-center gap-3"><button onclick="showScreen('symptom-select')" class="p-1"><i data-lucide="arrow-left" style="width:22px;height:22px;"></i></button>
+     <h2 class="font-bold text-lg">พิมพ์อาการเพิ่มเติม</h2>
+    </header>
+    <div class="flex-1 overflow-y-auto p-5 space-y-4">
+     <div class="slide-up">
+      <div class="chat-bubble chat-bubble-bot p-4">
+       <p class="font-semibold mb-1">🩺 ระบบคัดกรอง AI</p>
+       <p class="text-sm">บอกอาการที่คุณมีให้ละเอียดที่สุดนะคะ</p>
+      </div>
+     </div>
+     <div id="symptom-conversation" class="space-y-3"></div>
+    </div>
+    <div class="p-4 border-t bg-white">
+     <div class="flex gap-2"><input id="symptom-input" type="text" placeholder="พิมพ์อาการของคุณ..." class="flex-1 border border-gray-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400" onkeydown="if(event.key==='Enter')analyzeSymptom()"> <button onclick="analyzeSymptom()" class="btn-primary text-white px-5 py-3 rounded-xl font-semibold text-sm">ส่ง</button>
+     </div>
+    </div>
+   </div><!-- ====== TRIAGE RESULT ====== -->
+   <div id="screen-triage" class="screen h-full">
+    <div id="triage-bg" class="flex-1 flex flex-col p-6 text-white relative overflow-y-auto"><button onclick="showScreen('home')" class="absolute top-4 left-4 bg-white/20 rounded-full p-2"><i data-lucide="arrow-left" style="width:20px;height:20px;"></i></button>
+     <div class="mt-14 slide-up">
+      <div id="triage-icon" class="text-6xl mb-4"></div>
+      <h2 id="triage-title" class="text-2xl font-extrabold mb-2"></h2>
+      <p id="triage-desc" class="text-white/90 mb-6 leading-relaxed"></p>
+      <div id="triage-content" class="space-y-4"></div>
+     </div>
+    </div>
+   </div><!-- ====== APPOINTMENT BOOKING (Yellow) ====== -->
+   <div id="screen-appointment" class="screen h-full">
+    <header class="bg-amber-600 text-white p-4 flex items-center gap-3"><button onclick="showScreen('triage')" class="p-1"><i data-lucide="arrow-left" style="width:22px;height:22px;"></i></button>
+     <h2 class="font-bold text-lg">นัดหมาย อสม.</h2>
+    </header>
+    <div class="flex-1 overflow-y-auto p-5 space-y-4 slide-up">
+     <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4">
+      <p class="font-bold text-amber-800 mb-1">📋 ข้อมูลเพิ่มเติม</p>
+      <p class="text-sm text-amber-700">กรุณากรอกข้อมูลเพื่อความแม่นยำ</p>
+     </div>
+     <form id="appointment-form" onsubmit="submitAppointment(event)" class="space-y-4">
+      <div><label for="appt-age" class="block text-sm font-semibold text-gray-700 mb-1">อายุ (ปี)</label> <input id="appt-age" type="number" required placeholder="เช่น 65" class="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-amber-400 focus:outline-none">
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+       <div><label for="appt-weight" class="block text-sm font-semibold text-gray-700 mb-1">น้ำหนัก (กก.)</label> <input id="appt-weight" type="number" required placeholder="เช่น 60" class="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-amber-400 focus:outline-none">
+       </div>
+       <div><label for="appt-height" class="block text-sm font-semibold text-gray-700 mb-1">ส่วนสูง (ซม.)</label> <input id="appt-height" type="number" required placeholder="เช่น 160" class="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-amber-400 focus:outline-none">
+       </div>
+      </div>
+      <div><label for="appt-date" class="block text-sm font-semibold text-gray-700 mb-1">วันที่สะดวก</label> <input id="appt-date" type="date" required class="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-amber-400 focus:outline-none">
+      </div>
+      <div><label class="block text-sm font-semibold text-gray-700 mb-2">รูปแบบการพบ</label>
+       <div class="grid grid-cols-2 gap-3"><label class="border-2 border-gray-200 rounded-xl p-3 text-center cursor-pointer has-[:checked]:border-amber-500 has-[:checked]:bg-amber-50 transition"> <input type="radio" name="appt-type" value="go" required class="sr-only">
+         <div class="text-2xl mb-1">
+          🏥
+         </div>
+         <div class="text-xs font-semibold text-gray-700">
+          ไปหา อสม. เอง
+         </div></label> <label class="border-2 border-gray-200 rounded-xl p-3 text-center cursor-pointer has-[:checked]:border-amber-500 has-[:checked]:bg-amber-50 transition"> <input type="radio" name="appt-type" value="visit" class="sr-only">
+         <div class="text-2xl mb-1">
+          🏠
+         </div>
+         <div class="text-xs font-semibold text-gray-700">
+          ให้ อสม. มาที่บ้าน
+         </div></label>
+       </div>
+      </div><button type="submit" id="appt-submit-btn" class="w-full btn-primary text-white py-3 rounded-xl font-bold text-lg">ยืนยันนัดหมาย</button>
+     </form>
+     <div id="appt-success" class="hidden bg-green-50 border border-green-300 rounded-2xl p-5 text-center slide-up">
+      <div class="text-4xl mb-2">
+       ✅
+      </div>
+      <p class="font-bold text-green-800 text-lg">นัดหมายสำเร็จ!</p>
+      <p class="text-sm text-green-700 mt-1">อสม. จะติดต่อกลับเพื่อยืนยันอีกครั้ง</p><button onclick="showScreen('home')" class="mt-4 btn-primary text-white px-6 py-2 rounded-xl font-semibold text-sm">กลับหน้าแรก</button>
+     </div>
+    </div>
+   </div><!-- ====== CHAT WITH OSM ====== -->
+   <div id="screen-chat" class="screen h-full">
+    <header class="bg-teal-700 text-white p-4 flex items-center gap-3"><button onclick="showScreen('home')" class="p-1"><i data-lucide="arrow-left" style="width:22px;height:22px;"></i></button>
+     <div class="flex-1">
+      <h2 id="chat-osm-name" class="font-bold text-base">คุยกับ อสม. คุณสมศรี</h2>
+      <p class="text-teal-200 text-xs">ออนไลน์</p>
+     </div><a id="chat-call-btn" href="tel:0812345678" class="bg-white/20 rounded-full p-2.5"><i data-lucide="phone" style="width:18px;height:18px;"></i></a>
+    </header>
+    <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-3 bg-gray-50">
+     <div class="chat-bubble chat-bubble-bot p-3 text-sm">
+      <p>สวัสดีค่ะ มีอาการอะไรให้ช่วยไหมคะ? พิมพ์มาได้เลยนะคะ 😊</p>
+     </div>
+    </div>
+    <div class="p-3 border-t bg-white">
+     <div class="flex gap-2"><input id="chat-input" type="text" placeholder="พิมพ์ข้อความ..." class="flex-1 border border-gray-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400" onkeydown="if(event.key==='Enter')sendChat()"> <button onclick="sendChat()" class="btn-primary text-white px-4 py-3 rounded-xl"><i data-lucide="send" style="width:18px;height:18px;"></i></button>
+     </div>
+    </div>
+   </div><!-- ====== SOS SCREEN ====== -->
+   <div id="screen-sos" class="screen h-full triage-red">
+    <div class="flex-1 flex flex-col items-center justify-center p-6 text-white text-center"><button onclick="showScreen('home')" class="absolute top-4 left-4 bg-white/20 rounded-full p-2"><i data-lucide="arrow-left" style="width:20px;height:20px;"></i></button>
+     <div class="slide-up">
+      <div class="text-7xl mb-4">
+       🚨
+      </div>
+      <h2 class="text-3xl font-extrabold mb-2">SOS ฉุกเฉิน</h2>
+      <p class="text-white/80 mb-6">กดโทรหาหน่วยกู้ชีพได้ทันที</p><a href="tel:1669" class="inline-block bg-white text-red-600 font-extrabold text-2xl px-10 py-4 rounded-2xl shadow-xl mb-4 hover:scale-105 transition-transform">📞 โทร 1669</a>
+      <div class="mt-3"><a id="sos-osm-call" href="tel:0812345678" class="inline-block bg-white/20 text-white font-bold px-6 py-3 rounded-xl">📞 โทรหา อสม.</a>
+      </div>
+      <div class="mt-6 bg-white/10 rounded-2xl p-4 text-left"><label for="sos-location" class="block text-sm font-semibold mb-2">📍 ระบุสถานที่ (ส่งให้ทีมช่วยเหลือ)</label> <input id="sos-location" type="text" placeholder="เช่น บ้านเลขที่ 5 ซอย..." class="w-full bg-white/20 border border-white/30 rounded-xl px-4 py-3 text-sm text-white placeholder-white/60 focus:outline-none"> <button onclick="shareSosLocation()" class="w-full mt-2 bg-white text-red-600 font-bold py-2 rounded-xl text-sm">ส่งพิกัดให้ อสม.</button>
+      </div>
+     </div>
+    </div>
+   </div><!-- ====== MEDICINE CABINET ====== -->
+   <div id="screen-medicine" class="screen h-full">
+    <header class="bg-teal-700 text-white p-4 flex items-center gap-3"><button onclick="showScreen('home')" class="p-1"><i data-lucide="arrow-left" style="width:22px;height:22px;"></i></button>
+     <h2 class="font-bold text-lg">💊 ตู้ยาใกล้ตัว</h2>
+    </header>
+    <div class="flex-1 overflow-y-auto p-5 space-y-4">
+     <p class="text-sm text-gray-500">บันทึกยาที่มีติดบ้าน เพื่อให้ระบบแนะนำได้ตรงจุด</p>
+     <div class="flex gap-2"><input id="medicine-input" type="text" placeholder="ชื่อยา เช่น พาราเซตามอล" class="flex-1 border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-teal-400 focus:outline-none" onkeydown="if(event.key==='Enter')addMedicine()"> <button onclick="addMedicine()" class="btn-primary text-white px-4 py-2.5 rounded-xl text-sm font-semibold">เพิ่ม</button>
+     </div>
+     <div id="medicine-list" class="flex flex-wrap gap-2"></div>
+     <div id="medicine-empty" class="text-center py-8 text-gray-400">
+      <div class="text-4xl mb-2">
+       💊
+      </div>
+      <p class="text-sm">ยังไม่มียาในตู้ เพิ่มยาที่มีติดบ้านกันเถอะ!</p>
+     </div>
+    </div>
+   </div><!-- ====== HEALTH BOOK ====== -->
+   <div id="screen-health-book" class="screen h-full">
+    <header class="bg-teal-700 text-white p-4 flex items-center gap-3"><button onclick="showScreen('home')" class="p-1"><i data-lucide="arrow-left" style="width:22px;height:22px;"></i></button>
+     <h2 class="font-bold text-lg">📋 สมุดสุขภาพ</h2>
+    </header>
+    <div class="flex-1 overflow-y-auto p-5 space-y-4">
+     <p class="text-sm text-gray-500">บันทึกข้อมูลสุขภาพเพื่อใช้อ้างอิง</p>
+     <div id="health-records" class="space-y-3"></div>
+     <div id="health-empty" class="text-center py-8 text-gray-400">
+      <div class="text-4xl mb-2">
+       📋
+      </div>
+      <p class="text-sm">ยังไม่มีประวัติ ข้อมูลจากการคัดกรองและนัดหมายจะบันทึกที่นี่</p>
+     </div>
+    </div>
+   </div><!-- Toast container -->
+   <div id="toast-container"></div>
+  </div>
+  <script>
+// ===== CONFIG & SDK INIT =====
+const defaultConfig = {
+  app_title: 'Care Khun',
+  welcome_message: 'สวัสดีน้าา... วันนี้มีเรื่องอะไรให้เราแคร์หรอ? 😊',
+  osm_name: 'คุณสมศรี',
+  osm_phone: '081-234-5678',
+  background_color: '#0d9488',
+  surface_color: '#ffffff',
+  text_color: '#134e4a',
+  primary_action_color: '#0d9488',
+  secondary_action_color: '#d97706',
+  font_family: 'Noto Sans Thai',
+  font_size: 16
+};
+
+let allRecords = [];
+let medicines = [];
+
+// Element SDK
+window.elementSdk.init({
+  defaultConfig,
+  onConfigChange: async (config) => {
+    const c = key => config[key] || defaultConfig[key];
+    document.getElementById('home-title').textContent = c('app_title');
+    document.getElementById('home-welcome').textContent = c('welcome_message');
+    document.getElementById('chat-osm-name').textContent = 'คุยกับ อสม. ' + c('osm_name');
+    const phone = c('osm_phone').replace(/-/g, '');
+    document.getElementById('chat-call-btn').href = 'tel:' + phone;
+    document.getElementById('sos-osm-call').href = 'tel:' + phone;
+
+    // Colors
+    document.documentElement.style.setProperty('--bg', c('background_color'));
+    document.documentElement.style.setProperty('--surface', c('surface_color'));
+    document.documentElement.style.setProperty('--text', c('text_color'));
+
+    // Font
+    const ff = c('font_family') + ", Sarabun, sans-serif";
+    document.body.style.fontFamily = ff;
+
+    const bs = c('font_size');
+    document.body.style.fontSize = bs + 'px';
+  },
+  mapToCapabilities: (config) => ({
+    recolorables: [
+      { get: () => config.background_color || defaultConfig.background_color, set: v => { config.background_color = v; window.elementSdk.setConfig({ background_color: v }); } },
+      { get: () => config.surface_color || defaultConfig.surface_color, set: v => { config.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); } },
+      { get: () => config.text_color || defaultConfig.text_color, set: v => { config.text_color = v; window.elementSdk.setConfig({ text_color: v }); } },
+      { get: () => config.primary_action_color || defaultConfig.primary_action_color, set: v => { config.primary_action_color = v; window.elementSdk.setConfig({ primary_action_color: v }); } },
+      { get: () => config.secondary_action_color || defaultConfig.secondary_action_color, set: v => { config.secondary_action_color = v; window.elementSdk.setConfig({ secondary_action_color: v }); } },
+    ],
+    borderables: [],
+    fontEditable: { get: () => config.font_family || defaultConfig.font_family, set: v => { config.font_family = v; window.elementSdk.setConfig({ font_family: v }); } },
+    fontSizeable: { get: () => config.font_size || defaultConfig.font_size, set: v => { config.font_size = v; window.elementSdk.setConfig({ font_size: v }); } },
+  }),
+  mapToEditPanelValues: (config) => new Map([
+    ['app_title', config.app_title || defaultConfig.app_title],
+    ['welcome_message', config.welcome_message || defaultConfig.welcome_message],
+    ['osm_name', config.osm_name || defaultConfig.osm_name],
+    ['osm_phone', config.osm_phone || defaultConfig.osm_phone],
+  ])
+});
+
+// Data SDK
+const dataHandler = {
+  onDataChanged(data) {
+    allRecords = data;
+    medicines = data.filter(r => r.type === 'medicine');
+    renderMedicines();
+    renderHealthBook();
+  }
+};
+window.dataSdk.init(dataHandler);
+
+// ===== NAVIGATION =====
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + id).classList.add('active');
+  lucide.createIcons();
+}
+
+// ===== TOAST =====
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast-msg';
+  t.textContent = msg;
+  document.getElementById('toast-container').appendChild(t);
+  setTimeout(() => t.remove(), 2500);
+}
+
+// ===== SYMPTOM CHECKER =====
+const symptomDB = {
+  'ปวดหัว': { level: 'green', info: 'อาการปวดศีรษะทั่วไป อาจเกิดจากความเครียด อดนอน หรือขาดน้ำ', care: '• พักผ่อนในที่เงียบสงบ\n• ดื่มน้ำให้เพียงพอ\n• ทานยาพาราเซตามอล 1-2 เม็ด\n• ประคบเย็นที่หน้าผาก', medicine: 'พาราเซตามอล' },
+  'มีไข้': { level: 'yellow', info: 'ไข้อาจเป็นสัญญาณของการติดเชื้อหลายชนิด ควรติดตามอาการ', care: '• เช็ดตัวลดไข้ด้วยน้ำอุ่น\n• ทานยาลดไข้\n• ดื่มน้ำเยอะๆ', medicine: 'พาราเซตามอล' },
+  'ท้องเสีย': { level: 'green', info: 'อาจเกิดจากอาหารไม่สะอาด หรือลำไส้อักเสบเฉียบพลัน', care: '• ดื่มน้ำเกลือแร่ (ORS) บ่อยๆ\n• งดอาหารมันและรสจัด\n• ทานอาหารอ่อนๆ เช่น โจ๊ก', medicine: 'ผงเกลือแร่' },
+  'เจ็บหน้าอก': { level: 'red', info: '⚠️ อาการเจ็บหน้าอกอาจเป็นสัญญาณของโรคหัวใจ หรือกล้ามเนื้อหัวใจขาดเลือด', care: 'ต้องได้รับการรักษาทันที!' },
+  'ผื่นคัน': { level: 'green', info: 'อาจเกิดจากอาการแพ้ ผิวหนังอักเสบ หรือลมพิษ', care: '• ทายาแก้คัน (คาลาไมน์)\n• หลีกเลี่ยงสิ่งที่แพ้\n• ทานยาแก้แพ้', medicine: 'ยาแก้แพ้' },
+  'ปวดท้อง': { level: 'yellow', info: 'ปวดท้องอาจมีหลายสาเหตุ ตั้งแต่อาหารไม่ย่อย ไปจนถึงกระเพาะอักเสบ', care: '• สังเกตตำแหน่งที่ปวด\n• ทานยาลดกรด\n• หลีกเลี่ยงอาหารรสจัด', medicine: 'ยาธาตุ' },
+  'ไอ': { level: 'green', info: 'ไออาจเกิดจากหวัด หรือระดับความชื้นที่ต่ำ', care: '• ดื่มน้ำอุ่นบ่อยๆ\n• หลีกเลี่ยงสิ่งที่รบกวน\n• พักผ่อนให้เพียงพอ', medicine: 'ยาไอ' },
+  'คัดจมูก': { level: 'green', info: 'อาการคัดจมูกจากหวัด หรือแพ้ฝุ่น', care: '• ทำความสะอาดจมูก\n• ดื่มน้ำอุ่น\n• ใช้ยาคัดจมูก', medicine: 'ยาคัดจมูก' },
+  'นอนไม่หลับ': { level: 'green', info: 'นอนไม่หลับอาจเกิดจากความเครียด หรือสภาวะแวดล้อม', care: '• สร้างนิสัยนอนที่สม่ำเสมอ\n• ลดการใช้สมาร์ตโฟนก่อนนอน\n• อ่อนแสงและเสียง', medicine: 'ไม่มี' },
+  'เหน็ดเหนื่อย': { level: 'yellow', info: 'อาจเกิดจากความเครียด หรือภาวะขาดสารอาหาร', care: '• พักผ่อนให้เพียงพอ\n• บริหารสมดุลจิตใจ\n• ทานอาหารให้เสมออย่างสม่ำเสมอ', medicine: 'วิตามิน' },
+  'ปวดเมื่อย': { level: 'green', info: 'ปวดเมื่อยจากการออกแรง หรือท่าทางการนั่งนอน', care: '• ประคบร้อนบริเวณที่ปวด\n• นวด เบา ๆ\n• ทานยาแก้ปวดเมื่อย', medicine: 'ยาแก้ปวด' },
+  'จุกเบื่อ': { level: 'yellow', info: 'อาจเกิดจากอาหารเสีย เคลื่อนไหว หรือการกินเยอะ', care: '• งดอาหารหนัก\n• ดื่มน้ำเกลือแร่\n• พักผ่อนในท่าที่สบาย', medicine: 'ยาประคองท้อง' },
+  'เวียนศีรษะ': { level: 'yellow', info: 'อาจเกิดจากปัญหาในหู หรือความดันโลหิต', care: '• นั่งนิ่ง ๆ ลดการเคลื่อนไหว\n• ดื่มน้ำให้เพียงพอ\n• หลีกเลี่ยงการขึ้นลง', medicine: 'ยาแก้เวียน' },
+};
+
+let selectedSymptoms = [];
+let selectedLevels = {};
+
+function toggleSymptom(name, level) {
+  const idx = selectedSymptoms.indexOf(name);
+  const btn = document.querySelector(`[data-symptom="${name}"]`);
+  
+  if (idx > -1) {
+    // Remove symptom
+    selectedSymptoms.splice(idx, 1);
+    delete selectedLevels[name];
+    btn?.classList.remove('border-teal-600', 'bg-teal-600', 'text-white', 'border-gray-600', 'bg-gray-600');
+    btn?.classList.add('bg-gradient-to-br', 'border-teal-200', 'border-gray-300');
+    const checkmark = btn?.querySelector('[style*="display"]');
+    if (checkmark) checkmark.style.display = 'none';
+  } else {
+    // Add symptom
+    selectedSymptoms.push(name);
+    selectedLevels[name] = level;
+    btn?.classList.add('border-teal-600', 'bg-teal-600', 'text-white');
+    btn?.classList.remove('bg-gradient-to-br', 'border-gray-300', 'bg-gray-100', 'hover:bg-gray-200', 'text-gray-700');
+    const checkmark = btn?.querySelector('[style*="display"]');
+    if (checkmark) checkmark.style.display = 'block';
+  }
+  
+  updateSymptomCount();
+}
+
+function addCustomSymptom() {
+  const input = document.getElementById('custom-symptom-input');
+  const name = input.value.trim();
+  if (!name) return;
+  
+  if (selectedSymptoms.includes(name)) {
+    showToast('อาการนี้เลือกแล้ว');
+    return;
+  }
+  
+  selectedSymptoms.push(name);
+  selectedLevels[name] = 'yellow'; // Default level for custom
+  input.value = '';
+  renderCustomSymptomsList();
+  updateSymptomCount();
+}
+
+function renderCustomSymptomsList() {
+  const list = document.getElementById('custom-symptoms-list');
+  const customSymptoms = selectedSymptoms.filter(s => !Object.keys(symptomDB).includes(s));
+  
+  list.innerHTML = customSymptoms.map(s => `
+    <button onclick="removeCustomSymptom('${s}')" class="bg-teal-600 text-white text-sm px-4 py-2 rounded-full font-semibold hover:bg-teal-700 transition">
+      ${s} ×
+    </button>
+  `).join('');
+}
+
+function removeCustomSymptom(name) {
+  const idx = selectedSymptoms.indexOf(name);
+  if (idx > -1) {
+    selectedSymptoms.splice(idx, 1);
+    delete selectedLevels[name];
+    renderCustomSymptomsList();
+    updateSymptomCount();
+  }
+}
+
+function updateSymptomCount() {
+  const count = document.getElementById('symptom-count');
+  const btn = document.getElementById('symptom-analyze-btn');
+  if (count) count.textContent = selectedSymptoms.length;
+  if (btn) {
+    btn.disabled = selectedSymptoms.length === 0;
+    btn.classList.toggle('opacity-50', selectedSymptoms.length === 0);
+  }
+}
+
+function clearSymptomSelection() {
+  selectedSymptoms = [];
+  selectedLevels = {};
+  document.querySelectorAll('[data-symptom]').forEach(el => {
+    el.classList.remove('border-teal-600', 'bg-teal-600', 'text-white');
+    el.classList.add('bg-gradient-to-br', 'border-teal-200', 'border-yellow-200', 'border-red-200', 'border-pink-200', 'border-amber-200', 'border-blue-200', 'border-indigo-200');
+    const checkmark = el.querySelector('.absolute');
+    if (checkmark) checkmark.style.display = 'none';
+  });
+  updateSymptomCount();
+}
+
+async function analyzeSelectedSymptoms() {
+  if (selectedSymptoms.length === 0) return;
+  
+  // Determine overall risk level
+  const hasRed = selectedSymptoms.some(s => selectedLevels[s] === 'red');
+  const hasYellow = selectedSymptoms.some(s => selectedLevels[s] === 'yellow');
+  const overallLevel = hasRed ? 'red' : hasYellow ? 'yellow' : 'green';
+  
+  // Combine symptoms text
+  const symptomsText = selectedSymptoms.join(', ');
+  
+  // Show analysis
+  showTriageResultMultiple(selectedSymptoms, overallLevel, symptomsText);
+  
+  // Save record
+  await saveRecord('screening', symptomsText, overallLevel);
+}
+
+function analyzeSymptomSingle() {
+  const input = document.getElementById('symptom-input');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+
+  const conv = document.getElementById('symptom-conversation');
+  conv.innerHTML += `<div class="flex justify-end fade-in"><div class="chat-bubble chat-bubble-user p-3 text-sm">${text}</div></div>`;
+
+  let match = null;
+  for (const [key, val] of Object.entries(symptomDB)) {
+    if (text.includes(key)) { match = { key, ...val }; break; }
+  }
+
+  if (!match) {
+    match = { key: text, level: 'yellow', info: 'ระบบไม่สามารถระบุอาการได้ชัดเจน แนะนำให้พบ อสม. เพื่อตรวจเพิ่มเติม', care: '• สังเกตอาการต่อ\n• จดบันทึกอาการที่เปลี่ยนแปลง' };
+  }
+
+  conv.innerHTML += `<div class="flex fade-in"><div class="chat-bubble chat-bubble-bot p-3 text-sm">🔍 กำลังวิเคราะห์...</div></div>`;
+  conv.scrollTop = conv.scrollHeight;
+
+  setTimeout(() => {
+    showTriageResult(match);
+    saveRecord('screening', text, match.level);
+  }, 1200);
+}
+
+async function analyzeSelectedSymptoms() {
+  if (selectedSymptoms.length === 0) return;
+  
+  // Determine overall risk level
+  const hasRed = selectedSymptoms.some(s => selectedLevels[s] === 'red');
+  const hasYellow = selectedSymptoms.some(s => selectedLevels[s] === 'yellow');
+  const overallLevel = hasRed ? 'red' : hasYellow ? 'yellow' : 'green';
+  
+  // Combine symptoms text
+  const symptomsText = selectedSymptoms.join(', ');
+  
+  // Show analysis
+  showTriageResultMultiple(selectedSymptoms, overallLevel, symptomsText);
+  
+  // Save record
+  await saveRecord('screening', symptomsText, overallLevel);
+}
+
+function showTriageResultMultiple(symptoms, level, text) {
+  const bg = document.getElementById('triage-bg');
+  bg.className = 'flex-1 flex flex-col p-6 text-white relative overflow-y-auto ' +
+    (level === 'green' ? 'triage-green' : level === 'yellow' ? 'triage-yellow' : 'triage-red');
+
+  const icons = { green: '✅', yellow: '⚠️', red: '🚨' };
+  const titles = { green: 'อาการปกติ ไม่รุนแรง', yellow: 'ควรเฝ้าระวัง', red: 'อันตราย! ต้องพบแพทย์ทันที' };
+
+  document.getElementById('triage-icon').textContent = icons[level];
+  document.getElementById('triage-title').textContent = titles[level];
+  
+  const symptomsDisplay = symptoms.map(s => `<span class="inline-block bg-white/20 rounded-full px-3 py-1 text-sm font-semibold mr-2 mb-2">${s}</span>`).join('');
+  document.getElementById('triage-desc').innerHTML = `<div class="mb-2">อาการที่คุณเลือก:</div><div>${symptomsDisplay}</div>`;
+
+  let content = '';
+
+  if (level === 'green') {
+    const careAdvice = symptoms.map(s => symptomDB[s]?.care || '• สังเกตอาการต่อ').join('\n');
+    content = `
+      <div class="bg-white/15 rounded-2xl p-4">
+        <p class="font-bold mb-3">🏠 วิธีดูแลตัวเองเบื้องต้น:</p>
+        <p class="text-sm whitespace-pre-line leading-relaxed">${careAdvice}</p>
+      </div>
+      <button onclick="showScreen('home')" class="w-full bg-white text-green-800 font-bold py-3 rounded-xl mt-4">กลับหน้าแรก</button>
+    `;
+  } else if (level === 'yellow') {
+    const careAdvice = symptoms.map(s => symptomDB[s]?.care || '• สังเกตอาการต่อ').join('\n');
+    content = `
+      <div class="bg-white/15 rounded-2xl p-4">
+        <p class="font-bold mb-3">💡 คำแนะนำ:</p>
+        <p class="text-sm whitespace-pre-line leading-relaxed">${careAdvice}</p>
+      </div>
+      <button onclick="showScreen('appointment')" class="w-full bg-white text-amber-800 font-bold py-3 rounded-xl">📅 นัดหมาย อสม.</button>
+      <button onclick="showScreen('home')" class="w-full bg-white/20 text-white font-bold py-3 rounded-xl">กลับหน้าแรก</button>
+    `;
+  } else {
+    content = `
+      <div class="bg-white/15 rounded-2xl p-4">
+        <p class="font-bold mb-2 text-lg">🚨 ต้องได้รับการช่วยเหลือทันที!</p>
+        <p class="text-sm">อาการที่คุณมีบ่งชี้ถึงความเสี่ยงสูง โปรดติดต่อหน่วยกู้ชีพทันที</p>
+      </div>
+      <a href="tel:1669" class="block w-full bg-white text-red-600 font-extrabold py-4 rounded-xl text-center text-xl">📞 โทร 1669 ทันที</a>
+      <a id="triage-osm-call" href="tel:0812345678" class="block w-full bg-white/20 text-white font-bold py-3 rounded-xl text-center">📞 โทรหา อสม.</a>
+      <div class="bg-white/10 rounded-xl p-3">
+        <label for="triage-location" class="block text-sm font-semibold mb-1">📍 ระบุสถานที่</label>
+        <input id="triage-location" type="text" placeholder="บ้านเลขที่ ซอย..." class="w-full bg-white/20 border border-white/30 rounded-lg px-3 py-2 text-sm placeholder-white/60 focus:outline-none">
+      </div>
+    `;
+  }
+
+  document.getElementById('triage-content').innerHTML = content;
+  showScreen('triage');
+}
+
+function showTriageResult(match) {
+  const bg = document.getElementById('triage-bg');
+  bg.className = 'flex-1 flex flex-col p-6 text-white relative overflow-y-auto ' +
+    (match.level === 'green' ? 'triage-green' : match.level === 'yellow' ? 'triage-yellow' : 'triage-red');
+
+  const icons = { green: '✅', yellow: '⚠️', red: '🚨' };
+  const titles = { green: 'อาการปกติ ไม่รุนแรง', yellow: 'ควรเฝ้าระวัง', red: 'อันตราย! ต้องพบแพทย์ทันที' };
+
+  document.getElementById('triage-icon').textContent = icons[match.level];
+  document.getElementById('triage-title').textContent = titles[match.level];
+  document.getElementById('triage-desc').textContent = match.info;
+
+  let content = '';
+
+  if (match.level === 'green') {
+    // Check medicine cabinet
+    const hasMedicine = match.medicine && medicines.some(m => m.symptom.includes(match.medicine));
+    const medNote = hasMedicine
+      ? `<div class="bg-white/20 rounded-xl p-3 mt-3">💊 คุณมี <b>${match.medicine}</b> อยู่ในตู้ยาแล้ว สามารถใช้บรรเทาอาการได้เลย!</div>`
+      : (match.medicine ? `<div class="bg-white/10 rounded-xl p-3 mt-3">💡 แนะนำให้มี <b>${match.medicine}</b> ติดบ้านไว้</div>` : '');
+
+    content = `
+      <div class="bg-white/15 rounded-2xl p-4">
+        <p class="font-bold mb-2">🏠 วิธีดูแลตัวเองเบื้องต้น:</p>
+        <p class="text-sm whitespace-pre-line leading-relaxed">${match.care}</p>
+        ${medNote}
+      </div>
+      <button onclick="showScreen('home')" class="w-full bg-white text-green-800 font-bold py-3 rounded-xl mt-4">กลับหน้าแรก</button>
+    `;
+  } else if (match.level === 'yellow') {
+    content = `
+      <div class="bg-white/15 rounded-2xl p-4">
+        <p class="font-bold mb-2">💡 คำแนะนำ:</p>
+        <p class="text-sm whitespace-pre-line leading-relaxed">${match.care}</p>
+      </div>
+      <button onclick="showScreen('appointment')" class="w-full bg-white text-amber-800 font-bold py-3 rounded-xl">📅 นัดหมาย อสม.</button>
+      <button onclick="showScreen('home')" class="w-full bg-white/20 text-white font-bold py-3 rounded-xl">กลับหน้าแรก</button>
+    `;
+  } else {
+    content = `
+      <div class="bg-white/15 rounded-2xl p-4">
+        <p class="font-bold mb-2 text-lg">🚨 ต้องได้รับการช่วยเหลือทันที!</p>
+        <p class="text-sm">${match.care}</p>
+      </div>
+      <a href="tel:1669" class="block w-full bg-white text-red-600 font-extrabold py-4 rounded-xl text-center text-xl">📞 โทร 1669 ทันที</a>
+      <a id="triage-osm-call" href="tel:0812345678" class="block w-full bg-white/20 text-white font-bold py-3 rounded-xl text-center">📞 โทรหา อสม.</a>
+      <div class="bg-white/10 rounded-xl p-3">
+        <label for="triage-location" class="block text-sm font-semibold mb-1">📍 ระบุสถานที่</label>
+        <input id="triage-location" type="text" placeholder="บ้านเลขที่ ซอย..." class="w-full bg-white/20 border border-white/30 rounded-lg px-3 py-2 text-sm placeholder-white/60 focus:outline-none">
+      </div>
+    `;
+  }
+
+  document.getElementById('triage-content').innerHTML = content;
+  showScreen('triage');
+}
+
+// ===== APPOINTMENT =====
+async function submitAppointment(e) {
+  e.preventDefault();
+  const btn = document.getElementById('appt-submit-btn');
+  btn.disabled = true;
+  btn.textContent = 'กำลังบันทึก...';
+
+  if (allRecords.length >= 999) { showToast('ข้อมูลเต็มแล้ว กรุณาลบบางรายการ'); btn.disabled = false; btn.textContent = 'ยืนยันนัดหมาย'; return; }
+
+  const apptType = document.querySelector('input[name="appt-type"]:checked');
+  const symptomsText = selectedSymptoms.length > 0 ? selectedSymptoms.join(', ') : 'ไม่ระบุ';
+  const overallLevel = selectedSymptoms.length > 0 ? (selectedSymptoms.some(s => selectedLevels[s] === 'red') ? 'red' : selectedSymptoms.some(s => selectedLevels[s] === 'yellow') ? 'yellow' : 'green') : 'green';
+  
+  const result = await window.dataSdk.create({
+    type: 'appointment',
+    symptom: symptomsText,
+    triage_level: overallLevel,
+    age: document.getElementById('appt-age').value,
+    weight: document.getElementById('appt-weight').value,
+    height: document.getElementById('appt-height').value,
+    appointment_date: document.getElementById('appt-date').value,
+    appointment_type: apptType ? apptType.value : 'go',
+    location: '',
+    message: '',
+    created_at: new Date().toISOString()
+  });
+
+  btn.disabled = false;
+  btn.textContent = 'ยืนยันนัดหมาย';
+
+  if (result.isOk) {
+    document.getElementById('appointment-form').classList.add('hidden');
+    document.getElementById('appt-success').classList.remove('hidden');
+  } else {
+    showToast('เกิดข้อผิดพลาด กรุณาลองใหม่');
+  }
+}
+
+// ===== CHAT =====
+function sendChat() {
+  const input = document.getElementById('chat-input');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+
+  const container = document.getElementById('chat-messages');
+  container.innerHTML += `<div class="flex justify-end fade-in"><div class="chat-bubble chat-bubble-user p-3 text-sm">${text}</div></div>`;
+
+  // Save chat message
+  saveRecord('chat', text, '');
+
+  // Simulated response
+  setTimeout(() => {
+    const responses = [
+      'ได้ค่ะ ขอทราบรายละเอียดเพิ่มเติมได้ไหมคะ? 🤔',
+      'เข้าใจค่ะ อาการแบบนี้ลองสังเกตเพิ่ม 1-2 วันนะคะ ถ้าไม่ดีขึ้นให้แจ้งมาอีกครั้ง 💛',
+      'รับทราบค่ะ จะช่วยดูให้นะคะ อย่ากังวลไปค่ะ 😊',
+    ];
+    const reply = responses[Math.floor(Math.random() * responses.length)];
+    container.innerHTML += `<div class="flex fade-in"><div class="chat-bubble chat-bubble-bot p-3 text-sm">${reply}</div></div>`;
+    container.scrollTop = container.scrollHeight;
+  }, 1000);
+
+  container.scrollTop = container.scrollHeight;
+}
+
+// ===== MEDICINE CABINET =====
+async function addMedicine() {
+  const input = document.getElementById('medicine-input');
+  const name = input.value.trim();
+  if (!name) return;
+  input.value = '';
+
+  if (allRecords.length >= 999) { showToast('ข้อมูลเต็มแล้ว'); return; }
+
+  input.disabled = true;
+  const result = await window.dataSdk.create({
+    type: 'medicine',
+    symptom: name,
+    triage_level: '',
+    age: '', weight: '', height: '',
+    appointment_date: '', appointment_type: '', location: '', message: '',
+    created_at: new Date().toISOString()
+  });
+  input.disabled = false;
+
+  if (result.isOk) {
+    showToast('เพิ่ม ' + name + ' แล้ว!');
+  } else {
+    showToast('เกิดข้อผิดพลาด');
+  }
+}
+
+function renderMedicines() {
+  const list = document.getElementById('medicine-list');
+  const empty = document.getElementById('medicine-empty');
+  if (!list) return;
+
+  if (medicines.length === 0) {
+    list.innerHTML = '';
+    empty.classList.remove('hidden');
+    return;
+  }
+  empty.classList.add('hidden');
+
+  const existing = new Map([...list.children].map(el => [el.dataset.id, el]));
+
+  medicines.forEach(m => {
+    if (existing.has(m.__backendId)) {
+      existing.delete(m.__backendId);
+    } else {
+      const tag = document.createElement('span');
+      tag.dataset.id = m.__backendId;
+      tag.className = 'medicine-tag inline-flex items-center gap-1 bg-teal-100 text-teal-800 px-3 py-1.5 rounded-full text-sm font-semibold cursor-pointer';
+      tag.innerHTML = `💊 ${m.symptom} <button onclick="removeMedicine('${m.__backendId}')" class="ml-1 text-teal-500 hover:text-red-500">×</button>`;
+      list.appendChild(tag);
+    }
+  });
+
+  existing.forEach(el => el.remove());
+}
+
+async function removeMedicine(id) {
+  const record = allRecords.find(r => r.__backendId === id);
+  if (record) {
+    const result = await window.dataSdk.delete(record);
+    if (!result.isOk) showToast('ลบไม่สำเร็จ');
+  }
+}
+
+// ===== HEALTH BOOK =====
+function renderHealthBook() {
+  const container = document.getElementById('health-records');
+  const empty = document.getElementById('health-empty');
+  if (!container) return;
+
+  const records = allRecords.filter(r => r.type !== 'medicine').sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
+  if (records.length === 0) {
+    container.innerHTML = '';
+    empty.classList.remove('hidden');
+    return;
+  }
+  empty.classList.add('hidden');
+
+  const existing = new Map([...container.children].map(el => [el.dataset.id, el]));
+
+  records.forEach(r => {
+    if (existing.has(r.__backendId)) {
+      existing.delete(r.__backendId);
+      return;
+    }
+    const colors = { green: 'bg-green-100 text-green-800', yellow: 'bg-amber-100 text-amber-800', red: 'bg-red-100 text-red-800' };
+    const labels = { screening: '🩺 คัดกรอง', appointment: '📅 นัดหมาย', chat: '💬 แชท' };
+    const triageBadge = r.triage_level ? `<span class="text-xs px-2 py-0.5 rounded-full ${colors[r.triage_level] || 'bg-gray-100 text-gray-600'}">${r.triage_level === 'green' ? '🟢' : r.triage_level === 'yellow' ? '🟡' : '🔴'}</span>` : '';
+
+    const card = document.createElement('div');
+    card.dataset.id = r.__backendId;
+    card.className = 'bg-white border border-gray-200 rounded-xl p-4 shadow-sm';
+    card.innerHTML = `
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-semibold text-gray-500">${labels[r.type] || r.type}</span>
+        ${triageBadge}
+      </div>
+      <p class="font-semibold text-gray-800 text-sm">${r.symptom || r.message || '-'}</p>
+      ${r.age ? `<p class="text-xs text-gray-400 mt-1">อายุ ${r.age} ปี | ${r.weight} กก. | ${r.height} ซม.</p>` : ''}
+      <p class="text-xs text-gray-400 mt-1">${new Date(r.created_at).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
+    `;
+    container.appendChild(card);
+  });
+
+  existing.forEach(el => el.remove());
+}
+
+// ===== HELPERS =====
+async function saveRecord(type, symptom, level) {
+  if (allRecords.length >= 999) return;
+  await window.dataSdk.create({
+    type, symptom, triage_level: level,
+    age: '', weight: '', height: '',
+    appointment_date: '', appointment_type: '', location: '',
+    message: type === 'chat' ? symptom : '',
+    created_at: new Date().toISOString()
+  });
+}
+
+function shareSosLocation() {
+  const loc = document.getElementById('sos-location').value.trim();
+  if (loc) {
+    showToast('ส่งพิกัดให้ อสม. แล้ว!');
+    saveRecord('sos', loc, 'red');
+  } else {
+    showToast('กรุณาระบุสถานที่');
+  }
+}
+
+// Set min date for appointment
+const today = new Date().toISOString().split('T')[0];
+const apptDate = document.getElementById('appt-date');
+if (apptDate) apptDate.min = today;
+
+lucide.createIcons();
+</script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9f60d1c716d5d037',t:'MTc3NzgyNzYwMC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
